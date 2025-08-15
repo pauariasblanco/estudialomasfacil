@@ -1,0 +1,331 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Estudialomasfacil — Profesional</title>
+<meta name="description" content="App ligera para organizar estudio: asignaturas, progreso, pomodoro, tarjetas y estadísticas.">
+<link rel="icon" href="data:,"><style>
+:root{
+  --bg:#f6f7fb; --card:#ffffff; --muted:#6b7280; --accent:#16a34a; --accent-2:#0f766e; --danger:#dc2626; --glass: rgba(255,255,255,0.6);
+  --radius:12px; --shadow: 0 6px 18px rgba(13,20,25,0.08);
+}
+[data-theme="dark"]{ --bg:#0b1020; --card:#0f1724; --muted:#9ca3af; --accent:#4ade80; --accent-2:#2dd4bf; --danger:#ef4444; --glass: rgba(255,255,255,0.03); }
+*{box-sizing:border-box}
+html,body{height:100%}
+body{
+  margin:0;font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial;
+  background:linear-gradient(180deg,var(--bg),var(--card)); color:var(--muted); -webkit-font-smoothing:antialiased;
+}
+.container{max-width:1100px;margin:28px auto;padding:20px}
+.header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.brand{display:flex;gap:12px;align-items:center}
+.logo{width:48px;height:48px;border-radius:10px;background:linear-gradient(135deg,var(--accent),var(--accent-2));box-shadow:var(--shadow);display:grid;place-items:center;color:#fff;font-weight:700}
+.title{font-size:1.1rem;color:inherit}
+.controls{display:flex;gap:8px;align-items:center}
+.btn{display:inline-flex;align-items:center;gap:8px;border:0;padding:10px 12px;border-radius:10px;background:var(--card);color:inherit;cursor:pointer;box-shadow:var(--shadow);}
+.btn.primary{background:linear-gradient(90deg,var(--accent),var(--accent-2));color:white}
+.btn.ghost{background:transparent;border:1px solid rgba(0,0,0,0.04)}
+.grid{display:grid;grid-template-columns:1fr 360px;gap:18px;margin-top:18px}
+.card{background:var(--card);border-radius:var(--radius);padding:14px;box-shadow:var(--shadow)}
+.section-title{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.small{font-size:0.9rem;color:var(--muted)}
+.actions{display:flex;gap:8px}
+.subject-list{display:grid;gap:10px}
+.subject{display:flex;gap:12px;align-items:center;padding:10px;border-radius:10px;background:linear-gradient(180deg,var(--glass),transparent)}
+.subject .meta{flex:1}
+.h3{font-size:1rem;color:inherit;margin:0}
+.progress{height:8px;background:linear-gradient(90deg,rgba(0,0,0,0.06),rgba(0,0,0,0.02));border-radius:999px;overflow:hidden}
+.progress > i{display:block;height:100%;background:linear-gradient(90deg,var(--accent),var(--accent-2));width:0;transition:width 450ms cubic-bezier(.2,.9,.2,1)}
+.kv{display:flex;align-items:center;gap:8px;font-size:0.85rem}
+.ctrls{display:flex;gap:8px;align-items:center}
+.footer{margin-top:18px;display:flex;justify-content:space-between;align-items:center;color:var(--muted);font-size:0.85rem}
+/* modal */
+.modal{position:fixed;inset:0;display:none;place-items:center;background:rgba(2,6,23,0.5);z-index:1200}
+.modal[open]{display:grid}
+.form{width:100%;max-width:520px;background:var(--card);padding:18px;border-radius:12px}
+.form label{display:block;font-size:0.9rem;color:var(--muted);margin-bottom:8px}
+.input, .range{width:100%;padding:10px;border-radius:10px;border:1px solid rgba(0,0,0,0.06);font-size:1rem;background:transparent}
+.form-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}
+/* responsive */
+@media (max-width:980px){.grid{grid-template-columns:1fr;}.controls{flex-wrap:wrap}}
+/* reduced motion */
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main class="container" id="app">
+  <header class="header">
+    <div class="brand">
+      <div class="logo" aria-hidden>EM</div>
+      <div>
+        <div class="title">Estudialomasfacil</div>
+        <div class="small">Organiza tu estudio — asignaturas, progreso y Pomodoro</div>
+      </div>
+    </div>
+    <div class="controls" role="group" aria-label="Controles principales">
+      <button class="btn" id="importBtn" title="Importar asignaturas (JSON)">Importar</button>
+      <button class="btn" id="exportBtn" title="Exportar asignaturas (JSON)">Exportar</button>
+      <button class="btn" id="themeBtn" aria-pressed="false" title="Cambiar tema">Tema</button>
+      <button class="btn primary" id="addBtn">+ Añadir asignatura</button>
+    </div>
+  </header>
+
+  <div class="grid">
+    <section class="card" aria-labelledby="main-title">
+      <div class="section-title">
+        <h2 id="main-title">Vista general</h2>
+        <div class="kv small" id="summary">0 asignaturas — Progreso medio: 0%</div>
+      </div>
+
+      <div class="card" style="margin-bottom:12px">
+        <div class="section-title"><strong>Pomodoro</strong>
+          <div class="ctrls">
+            <button class="btn" id="pom-start">Iniciar</button>
+            <button class="btn" id="pom-pause">Pausa</button>
+            <button class="btn" id="pom-reset">Reset</button>
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;gap:14px;">
+          <div style="font-size:2.2rem;font-weight:600" id="pom-timer">25:00</div>
+          <div style="flex:1">
+            <label for="pom-duration" class="small">Duración (min)</label>
+            <input id="pom-duration" type="range" min="1" max="60" value="25" class="range" aria-label="Duración pomodoro">
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="section-title"><strong>Asignaturas</strong>
+          <div class="actions small">Ordenar por: <select id="sortSelect">
+            <option value="name">Nombre</option>
+            <option value="progress_desc">Progreso (desc)</option>
+            <option value="progress_asc">Progreso (asc)</option>
+          </select></div>
+        </div>
+
+        <div id="subjectContainer" class="subject-list" aria-live="polite"></div>
+
+        <div class="footer">
+          <div>Tip: usa las flechas para moverte entre asignaturas.</div>
+          <div id="actionsFooter"> <button class="btn" id="clearAll">Borrar todo</button></div>
+        </div>
+      </div>
+
+    </section>
+
+    <aside class="card" aria-labelledby="stats-title">
+      <div class="section-title"><h3 id="stats-title">Estadísticas</h3></div>
+      <div class="card" style="margin-bottom:12px">
+        <canvas id="chart" width="300" height="200" aria-label="Gráfico de progreso" role="img"></canvas>
+      </div>
+      <div class="card">
+        <strong>Atajos</strong>
+        <ul>
+          <li><kbd>Ctrl</kbd> + <kbd>N</kbd> Añadir asignatura</li>
+          <li><kbd>Space</kbd> Iniciar/Pausar Pomodoro</li>
+        </ul>
+      </div>
+    </aside>
+  </div>
+</main>
+
+<!-- Modal: add/edit subject -->
+<dialog class="modal" id="subjectModal" aria-labelledby="modalTitle">
+  <form method="dialog" class="form" id="subjectForm">
+    <h3 id="modalTitle">Añadir asignatura</h3>
+    <label for="subjectName">Nombre</label>
+    <input id="subjectName" class="input" name="name" maxlength="60" required>
+    <label for="subjectProgress">Progreso (%)</label>
+    <input id="subjectProgress" type="range" min="0" max="100" value="0" class="range" name="progress">
+    <div class="form-actions">
+      <button class="btn" id="cancelModal">Cancelar</button>
+      <button class="btn primary" id="saveSubject">Guardar</button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+/*
+  Estilo profesional y modular: 
+  - Gestión localStorage con wrapper
+  - UI accesible (dialog, aria, keyboard shortcuts)
+  - Pomodoro con requestAnimationFrame
+  - Export/Import JSON
+  - Chart.js para visualización (se carga dinámicamente)
+*/
+
+// Simple storage wrapper
+const Storage = {
+  key: 'estu_subs_v1',
+  load(){ try{ return JSON.parse(localStorage.getItem(this.key) || '[]') }catch(e){return []} },
+  save(arr){ localStorage.setItem(this.key, JSON.stringify(arr)) }
+};
+
+// App state
+const App = {
+  subjects: Storage.load(),
+  editingIndex: -1,
+  chart: null
+};
+
+// Elements
+const subjectContainer = document.getElementById('subjectContainer');
+const summaryEl = document.getElementById('summary');
+const addBtn = document.getElementById('addBtn');
+const subjectModal = document.getElementById('subjectModal');
+const subjectForm = document.getElementById('subjectForm');
+const subjectName = document.getElementById('subjectName');
+const subjectProgress = document.getElementById('subjectProgress');
+const saveSubjectBtn = document.getElementById('saveSubject');
+const cancelModalBtn = document.getElementById('cancelModal');
+const exportBtn = document.getElementById('exportBtn');
+const importBtn = document.getElementById('importBtn');
+const clearAllBtn = document.getElementById('clearAll');
+const themeBtn = document.getElementById('themeBtn');
+const sortSelect = document.getElementById('sortSelect');
+
+// Pomodoro
+const pomTimerEl = document.getElementById('pom-timer');
+const pomDuration = document.getElementById('pom-duration');
+const pomStart = document.getElementById('pom-start');
+const pomPause = document.getElementById('pom-pause');
+const pomReset = document.getElementById('pom-reset');
+let pomState = {running:false,remain: parseInt(pomDuration.value)*60, lastTick:0};
+
+// Utils
+const fmt = s=>{ const m=Math.floor(s/60).toString().padStart(2,'0'); const sec=(s%60).toString().padStart(2,'0'); return `${m}:${sec}` }
+const clamp = (v,min,max)=>Math.min(max,Math.max(min,v));
+
+// Render
+function renderSubjects(){
+  subjectContainer.innerHTML='';
+  const list = sortSubjects(App.subjects);
+  list.forEach((s,i)=>{
+    const idx = App.subjects.indexOf(s);
+    const el = document.createElement('div'); el.className='subject'; el.tabIndex=0; el.setAttribute('role','group');
+    el.innerHTML = `
+      <div class="meta">
+        <h4 class="h3">${escapeHtml(s.name)}</h4>
+        <div class="kv"><div class="progress" aria-hidden><i style="width:${s.progress}%"></i></div><div style="min-width:48px;text-align:right">${s.progress}%</div></div>
+      </div>
+      <div class="ctrls">
+        <button class="btn" data-action="edit" aria-label="Editar ${escapeHtml(s.name)}">Editar</button>
+        <button class="btn" data-action="delete" aria-label="Eliminar ${escapeHtml(s.name)}">Borrar</button>
+      </div>`;
+
+    // keyboard: Enter opens edit
+    el.addEventListener('keydown', e=>{ if(e.key==='Enter') openEdit(idx) });
+
+    el.querySelector('[data-action="edit"]').addEventListener('click', ()=> openEdit(idx));
+    el.querySelector('[data-action="delete"]').addEventListener('click', ()=> removeSubject(idx));
+
+    subjectContainer.appendChild(el);
+  });
+  updateSummary();
+  updateChart();
+}
+
+function updateSummary(){
+  const count = App.subjects.length;
+  const avg = count? Math.round(App.subjects.reduce((a,b)=>a+b.progress,0)/count):0;
+  summaryEl.textContent = `${count} asignatura${count!==1?'s':''} — Progreso medio: ${avg}%`;
+}
+
+function openAdd(){ App.editingIndex=-1; subjectForm.reset(); subjectProgress.value=0; subjectModal.showModal(); subjectName.focus(); }
+function openEdit(i){ App.editingIndex=i; const s=App.subjects[i]; subjectName.value=s.name; subjectProgress.value=s.progress; subjectModal.showModal(); subjectName.focus(); }
+
+function saveFromModal(){
+  const name = subjectName.value.trim();
+  const progress = clamp(parseInt(subjectProgress.value||0),0,100);
+  if(!name) return alert('Nombre requerido');
+  if(App.editingIndex===-1){
+    if(App.subjects.length>=50) return alert('Límite de asignaturas alcanzado (50)');
+    App.subjects.push({name,progress});
+  } else {
+    App.subjects[App.editingIndex] = {name,progress};
+  }
+  Storage.save(App.subjects); renderSubjects(); subjectModal.close();
+}
+
+function removeSubject(i){ if(confirm('Eliminar asignatura?')){ App.subjects.splice(i,1); Storage.save(App.subjects); renderSubjects(); } }
+
+function clearAll(){ if(confirm('Borrar todas las asignaturas?')){ App.subjects=[]; Storage.save(App.subjects); renderSubjects(); } }
+
+// Sorting helper
+function sortSubjects(list){ const mode = sortSelect.value; if(mode==='name') return [...list].sort((a,b)=> a.name.localeCompare(b.name)); if(mode==='progress_desc') return [...list].sort((a,b)=> b.progress-a.progress); return [...list].sort((a,b)=> a.progress-b.progress); }
+
+// Export / Import
+function exportJSON(){ const data = JSON.stringify(App.subjects, null, 2); const blob = new Blob([data],{type:'application/json'}); const url = URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download='estudialomasfacil-asignaturas.json'; a.click(); URL.revokeObjectURL(url); }
+
+function importJSON(){ const input = document.createElement('input'); input.type='file'; input.accept='application/json'; input.onchange = e=>{
+  const file = e.target.files[0]; if(!file) return; const reader = new FileReader(); reader.onload = ev=>{
+    try{ const parsed = JSON.parse(ev.target.result); if(!Array.isArray(parsed)) throw new Error('Formato inválido'); App.subjects = parsed.map(s=>({name:String(s.name||'Sin nombre'), progress: clamp(Number(s.progress||0),0,100)})); Storage.save(App.subjects); renderSubjects(); alert('Importado con éxito'); }catch(err){ alert('Error al importar: '+err.message) }
+  }; reader.readAsText(file);
+}; input.click(); }
+
+// Theme toggle
+function initTheme(){ const saved = localStorage.getItem('theme')|| (window.matchMedia && window.matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light'); document.documentElement.setAttribute('data-theme', saved); themeBtn.setAttribute('aria-pressed', saved==='dark'); }
+function toggleTheme(){ const next = document.documentElement.getAttribute('data-theme')==='dark'?'light':'dark'; document.documentElement.setAttribute('data-theme', next); localStorage.setItem('theme', next); themeBtn.setAttribute('aria-pressed', next==='dark'); }
+
+// Escape HTML for safety
+function escapeHtml(s){ return String(s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":"&#39;"})[c]) }
+
+// Chart (load Chart.js dynamically)
+function ensureChart(){ if(window.Chart) return Promise.resolve(); return new Promise((res,rej)=>{
+  const s=document.createElement('script'); s.src='https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js'; s.onload=res; s.onerror=rej; document.head.appendChild(s);
+}); }
+
+async function updateChart(){ try{ await ensureChart(); const ctx=document.getElementById('chart').getContext('2d'); const labels=App.subjects.map(s=>s.name); const data=App.subjects.map(s=>s.progress);
+  if(App.chart) App.chart.data.labels=labels, App.chart.data.datasets[0].data=data, App.chart.update();
+  else App.chart = new Chart(ctx, { type:'bar', data:{labels, datasets:[{label:'Progreso %', data, borderRadius:8, borderSkipped:false}]}, options:{responsive:true, plugins:{legend:{display:false}}}});
+}catch(e){ /* silent */ }
+}
+
+// Pomodoro implementation using rAF for smoothness
+let pomRAF = null;
+function pomInit(){ pomState.remain = parseInt(pomDuration.value)*60; pomTimerEl.textContent = fmt(pomState.remain); }
+function pomTick(ts){ if(!pomState.running) return; if(!pomState.lastTick) pomState.lastTick=ts; const dt=(ts-pomState.lastTick)/1000; pomState.lastTick=ts; pomState.remain = Math.max(0, pomState.remain - dt); pomTimerEl.textContent = fmt(Math.ceil(pomState.remain)); if(pomState.remain<=0){ pomStop(); notify('Pomodoro finalizado!'); return; } pomRAF = requestAnimationFrame(pomTick); }
+function pomStartFn(){ if(pomState.running) return; pomState.running=true; pomState.lastTick=0; pomRAF = requestAnimationFrame(pomTick); }
+function pomPauseFn(){ pomState.running=false; if(pomRAF) cancelAnimationFrame(pomRAF); pomState.lastTick=0; }
+function pomResetFn(){ pomPauseFn(); pomState.remain = parseInt(pomDuration.value)*60; pomTimerEl.textContent = fmt(pomState.remain); }
+function pomStop(){ pomPauseFn(); pomState.remain = parseInt(pomDuration.value)*60; pomTimerEl.textContent = fmt(pomState.remain); }
+
+// Notifications
+function notify(msg){ if('Notification' in window){ if(Notification.permission==='granted') new Notification(msg); else if(Notification.permission!=='denied') Notification.requestPermission().then(p=>{ if(p==='granted') new Notification(msg); }); } else alert(msg); }
+
+// Init listeners
+addBtn.addEventListener('click', openAdd);
+saveSubjectBtn.addEventListener('click', e=>{ e.preventDefault(); saveFromModal(); });
+cancelModalBtn.addEventListener('click', e=>{ e.preventDefault(); subjectModal.close(); });
+exportBtn.addEventListener('click', exportJSON); importBtn.addEventListener('click', importJSON); clearAllBtn.addEventListener('click', clearAll);
+themeBtn.addEventListener('click', toggleTheme);
+sortSelect.addEventListener('change', renderSubjects);
+subjectForm.addEventListener('submit', e=>{ e.preventDefault(); saveFromModal(); });
+
+// Pomodoro listeners
+pomStart.addEventListener('click', pomStartFn); pomPause.addEventListener('click', pomPauseFn); pomReset.addEventListener('click', pomResetFn);
+pomDuration.addEventListener('input', ()=>{ if(!pomState.running) { pomState.remain = parseInt(pomDuration.value)*60; pomTimerEl.textContent = fmt(pomState.remain); } });
+
+// Keyboard shortcuts
+document.addEventListener('keydown', e=>{
+  if((e.ctrlKey||e.metaKey) && e.key.toLowerCase()==='n'){ e.preventDefault(); openAdd(); }
+  if(e.code==='Space'){ e.preventDefault(); pomState.running? pomPauseFn() : pomStartFn(); }
+});
+
+// Drag+Drop import
+document.addEventListener('dragover', e=>{ e.preventDefault(); document.body.style.opacity = '0.9'; });
+document.addEventListener('dragleave', e=>{ document.body.style.opacity = ''; });
+document.addEventListener('drop', e=>{ e.preventDefault(); document.body.style.opacity = ''; const f = e.dataTransfer.files[0]; if(f && f.type==='application/json'){
+  const r=new FileReader(); r.onload = ev=>{ try{ const parsed = JSON.parse(ev.target.result); App.subjects = parsed.map(s=>({name:String(s.name||'Sin nombre'), progress: clamp(Number(s.progress||0),0,100)})); Storage.save(App.subjects); renderSubjects(); alert('Importado desde arrastre'); }catch(err){ alert('JSON inválido') }}; r.readAsText(f);
+} });
+
+// Init
+initTheme(); renderSubjects(); pomInit(); updateChart();
+
+// Accessibility: close modal with Esc
+subjectModal.addEventListener('cancel', ()=> subjectModal.close()); document.addEventListener('keydown', e=>{ if(e.key==='Escape' && subjectModal.open) subjectModal.close(); });
+
+</script>
+</body>
+</html>
